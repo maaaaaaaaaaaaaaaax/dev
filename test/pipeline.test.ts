@@ -1,9 +1,9 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { shellLine } from "../src/ai.js";
 import { DEFAULT_CONFIG } from "../src/config.js";
 import { classify, selectStages } from "../src/pipeline.js";
 import type { Issue, Run } from "../src/run.js";
-import { checkSummary, commitMessage, openSteps } from "../src/stages.js";
+import { checkSummary, commitMessage, gate, openSteps } from "../src/stages.js";
 
 const issue = (over: Partial<Issue>): Issue => ({
   id: "7",
@@ -47,6 +47,49 @@ describe("selectStages", () => {
 test("openSteps reads unchecked plan steps", () => {
   const plan = "## Steps\n- [ ] S1: parse\n- [x] S2: done\n- [ ] S3 tests\n";
   expect(openSteps(plan)).toEqual(["S1", "S3"]);
+});
+
+describe("gate without a TTY", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const run = (opts: Partial<Run["opts"]> = {}) => {
+    const result = { issue: issue({}) } as Run;
+    result.opts = {
+      size: "m",
+      auto: false,
+      autoPlan: false,
+      interactive: false,
+      build: false,
+      dry: false,
+      ctx: "",
+      ...opts,
+    };
+    result.sessions = [];
+    result.dir = "/tmp";
+    return result;
+  };
+
+  test.each([
+    ["work", "--auto"],
+    ["plan", "--auto-plan"],
+  ])("quits at %s and names %s", async (label, flag) => {
+    vi.stubGlobal("process", { stdin: { isTTY: false } });
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await expect(gate(run(), label)).resolves.toBe("quit");
+    expect(log).toHaveBeenCalledWith(expect.stringContaining(flag));
+  });
+
+  test.each([
+    ["work", { auto: true }],
+    ["plan", { autoPlan: true }],
+  ] as const)("allows %s to be bypassed explicitly", async (label, opts) => {
+    vi.stubGlobal("process", { stdin: { isTTY: false } });
+    await expect(gate(run(opts), label)).resolves.toBe("continue");
+  });
 });
 
 test("commitMessage", () => {

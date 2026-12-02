@@ -26,8 +26,9 @@ export async function gate(run: Run, label: string): Promise<GateResult> {
   if (run.opts.auto && label !== "plan") return "continue";
   if (run.opts.autoPlan && label === "plan") return "continue";
   if (!process.stdin.isTTY) {
-    say("no tty: auto-continue");
-    return "continue";
+    const flag = label === "plan" ? "--auto-plan" : "--auto";
+    say(`no tty: stopping at '${label}'; pass ${flag} to skip this gate`);
+    return "quit";
   }
   const session = run.sessions.at(-1);
   const jump = session ? " [j]ump into session" : "";
