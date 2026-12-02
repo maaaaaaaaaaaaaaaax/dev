@@ -99,6 +99,29 @@ function gitCommand(repo: string, args: string[]): Command {
   return { bin: "git", args: ["-C", repo, ...args], cwd: repo };
 }
 
+/**
+ * HEAD plus every remote-tracking ref, one entry each. The deny rules cannot match every way
+ * to write with git; comparing this before and after an AI call catches the rest, a push too.
+ */
+export function gitState(repo: string): string[] {
+  const head = `${git(repo, "branch", "--show-current")}@${git(repo, "rev-parse", "--short", "HEAD")}`;
+  const format = "--format=%(refname:lstrip=2) %(objectname:short)";
+  const remotes = git(repo, "for-each-ref", format, "refs/remotes").split("\n").filter(Boolean);
+  return [`HEAD ${head}`, ...remotes];
+}
+
+/** What differs between two gitState() results, readable; empty when nothing changed. */
+export function stateChange(before: string[], after: string[]): string {
+  const read = (entries: string[]) =>
+    new Map(entries.map((e) => [e.slice(0, e.indexOf(" ")), e.slice(e.indexOf(" ") + 1)]));
+  const [was, now] = [read(before), read(after)];
+  const names = [...new Set([...was.keys(), ...now.keys()])];
+  return names
+    .filter((name) => was.get(name) !== now.get(name))
+    .map((name) => `${name} ${was.get(name) ?? "(new)"} -> ${now.get(name) ?? "(gone)"}`)
+    .join(", ");
+}
+
 export type Project = {
   repo: string;
   baseBranch: string;

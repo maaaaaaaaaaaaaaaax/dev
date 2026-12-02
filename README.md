@@ -113,6 +113,12 @@ m/l `medium`, plan and selfreview `high`.
 
 - The AI is denied these git commands with both backends: `push commit add rm stash reset
   rebase merge tag checkout switch restore clean branch cherry-pick revert am worktree update-ref`.
+  The `git -C <dir> <verb>` form is denied too. Other spellings (a shell alias, `git -c key=value
+  <verb>`, `sh -c`) are not.
+- After every AI stage dev compares HEAD, the branch and all remote-tracking refs with their
+  state before. If one moved (a commit, a checkout, a push, also a fetch), the stage ends with a
+  warning and exit 1. A push to a plain URL, a tag-only push or a push with nothing new moves no
+  remote-tracking ref and is not noticed.
 - Headless stages run tools without asking (`--allow-all-tools` / `bypassPermissions`); the deny
   rules still apply. `--interactive` lets the agent ask you.
 - `gh` is not restricted. Prompts tell the AI to only read from GitHub.
