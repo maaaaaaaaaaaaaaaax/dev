@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { Session } from "./adapters/adapter.js";
 import { cacheDir, cacheList } from "./cache.js";
 import { practices } from "./config.js";
-import { git, runInteractive, runLive, type Command } from "./git.js";
+import { gitState, runInteractive, runLive, stateChange, type Command } from "./git.js";
 import { say, warn } from "./log.js";
 import { renderPrompt } from "./prompts.js";
 import { resolve, rolesText, scanAssets } from "./roles.js";
@@ -57,7 +57,7 @@ export async function aiStage(
   mkdirSync(cacheDir(run.home, run.project.repo), { recursive: true });
   const outFile = join(run.dir, `${suffix}.out`);
   const started = Date.now();
-  const before = gitState(run);
+  const before = gitState(run.project.repo);
   if (run.opts.interactive) writeFileSync(outFile, "");
   const rc = run.opts.interactive
     ? await runInteractive(cmd)
@@ -67,20 +67,15 @@ export async function aiStage(
   const usage = run.adapter.parseUsage(readFileSync(outFile, "utf8"));
   logCall(run, suffix, Math.round((Date.now() - started) / 1000), rc, usage);
   say(`session: ${shellLine(resumeCommand(run, session.id))}`);
-  if (gitState(run) !== before) {
+  const changed = stateChange(before, gitState(run.project.repo));
+  if (changed) {
     warn(
-      `the agent changed git state (HEAD or branch): ${before} -> ${gitState(run)}; check it before you continue`,
+      `the agent changed git state (HEAD, branch or remote refs; a push or fetch moves remote refs): ${changed}; check it before you continue`,
     );
     return 1;
   }
   // 2 means "you quit" inside dev; an agent failure must not look like that
   return rc === 2 ? 1 : rc;
-}
-
-/** Branch and commit; the deny rules match plain "git <verb>" only, this catches the rest. */
-function gitState(run: Run): string {
-  const repo = run.project.repo;
-  return `${git(repo, "branch", "--show-current")}@${git(repo, "rev-parse", "--short", "HEAD")}`;
 }
 
 /** plan, plan-2, plan-3: reruns and repeated fix attempts keep their own files and sessions. */

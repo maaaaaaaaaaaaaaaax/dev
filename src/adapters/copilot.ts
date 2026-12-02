@@ -1,7 +1,7 @@
 import { GIT_WRITE_VERBS, type AgentAdapter, type Usage } from "./adapter.js";
 
 // GitHub Copilot CLI. Copilot matches deny rules on the first subcommand only,
-// so there is one rule per git verb.
+// so there is one rule per git verb. It finds the subcommand behind "git -C <dir>" too.
 
 const denyGitWrites = GIT_WRITE_VERBS.map((verb) => `--deny-tool=shell(git ${verb})`);
 

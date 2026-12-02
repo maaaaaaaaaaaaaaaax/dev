@@ -137,5 +137,7 @@ Cache tools: `dev cache status|refresh|show|clear`.
 
 - The AI cannot run git commands that change git state (commit, push, add, checkout, switch,
   reset, restore, clean, stash, branch, merge, rebase, tag, ...), with either backend.
+- If a stage still moves HEAD, the branch or a remote ref (a push, a fetch), it ends with a
+  warning and exit 1. Check the repo before you continue.
 - The AI may use gh; the prompts ask it to only read.
 - Scratch files stay in `<repo>/.tmp/`. Everything outside the repo: `~/.config/dev/`.

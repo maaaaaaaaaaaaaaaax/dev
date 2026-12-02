@@ -2,9 +2,13 @@ import { randomUUID } from "node:crypto";
 import { GIT_WRITE_VERBS, type AgentAdapter, type Usage } from "./adapter.js";
 
 // Claude Code CLI. Sessions need a UUID. Options like --add-dir take several values,
-// so the prompt always comes last after "--".
+// so the prompt always comes last after "--". Claude matches deny rules on the command text,
+// so "git -C <dir> <verb>" needs its own rule per verb.
 
-const denyGitWrites = GIT_WRITE_VERBS.map((verb) => `Bash(git ${verb}:*)`);
+const denyGitWrites = GIT_WRITE_VERBS.flatMap((verb) => [
+  `Bash(git ${verb}:*)`,
+  `Bash(git -C * ${verb}*)`,
+]);
 const denyArg = `--disallowedTools=${denyGitWrites.join(",")}`;
 const fileEditTools = ["Edit", "Write", "NotebookEdit"];
 

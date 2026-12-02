@@ -31,6 +31,16 @@ describe("safety: every git write verb is denied", () => {
     expect(claude.captureCommand(capture).args.join(" ")).toContain(`Bash(git ${verb}:*)`);
   });
 
+  // copilot finds the subcommand behind -C, so its plain rule above covers this form
+  test.each(GIT_WRITE_VERBS)("git -C <dir> %s (claude needs its own rule)", (verb) => {
+    const rule = `Bash(git -C * ${verb}*)`;
+    for (const interactive of [false, true]) {
+      expect(claude.stageCommand({ ...request, interactive }).args.join(" ")).toContain(rule);
+    }
+    expect(claude.captureCommand(capture).args.join(" ")).toContain(rule);
+    expect(claude.resumeCommand("u-1", "/repo").args.join(" ")).toContain(rule);
+  });
+
   test("capture calls cannot edit files", () => {
     expect(copilot.captureCommand(capture).args).toContain("--deny-tool=write");
     expect(claude.captureCommand(capture).args.join(" ")).toMatch(/Edit,Write,NotebookEdit/);
