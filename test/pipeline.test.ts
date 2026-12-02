@@ -1,0 +1,70 @@
+import { describe, expect, test } from "vitest";
+import { shellLine } from "../src/ai.js";
+import { DEFAULT_CONFIG } from "../src/config.js";
+import { classify, selectStages } from "../src/pipeline.js";
+import type { Issue, Run } from "../src/run.js";
+import { checkSummary, commitMessage, openSteps } from "../src/stages.js";
+
+const issue = (over: Partial<Issue>): Issue => ({
+  id: "7",
+  kind: "issue",
+  title: "",
+  labels: [],
+  body: "",
+  ...over,
+});
+const size = DEFAULT_CONFIG.size;
+
+describe("classify", () => {
+  test.each([
+    [{ kind: "task", body: "x".repeat(300) }, "xs"],
+    [{ kind: "task", body: "x".repeat(301) }, "s"],
+    [{ labels: ["bug"], body: "x".repeat(800) }, "xs"],
+    [{ title: "Fix: crash", body: "x".repeat(801) }, "s"],
+    [{ labels: ["feature"] }, "l"],
+    [{ body: "x".repeat(3500) }, "l"],
+    [{ labels: ["chore"], body: "x".repeat(1500) }, "s"],
+    [{ labels: ["refactor"], body: "x".repeat(1501) }, "m"],
+    [{}, "m"],
+  ] as [Partial<Issue>, string][])("%o -> %s", (over, tier) => {
+    expect(classify(issue(over), size, false).tier).toBe(tier);
+  });
+
+  test("a local plan means tier l", () => {
+    expect(classify(issue({ labels: ["bug"] }), size, true).tier).toBe("l");
+  });
+});
+
+describe("selectStages", () => {
+  const m = DEFAULT_CONFIG.tiers.m.stages;
+  test("keeps pipeline order, --from adds its stage, --only runs one", () => {
+    expect(selectStages(m)).toEqual(m);
+    expect(selectStages(m, "refine")).toEqual(["start", "refine", ...m.slice(1)]);
+    expect(selectStages(m, undefined, "docs")).toEqual(["docs"]);
+  });
+});
+
+test("openSteps reads unchecked plan steps", () => {
+  const plan = "## Steps\n- [ ] S1: parse\n- [x] S2: done\n- [ ] S3 tests\n";
+  expect(openSteps(plan)).toEqual(["S1", "S3"]);
+});
+
+test("commitMessage", () => {
+  const run = (over: Partial<Issue>) => ({ issue: issue(over) }) as Run;
+  expect(
+    commitMessage(run({ title: "[Bug] Crash on save", labels: ["bug"] }), "packages/editor"),
+  ).toBe("fix(editor): crash on save (#7)");
+  expect(commitMessage(run({ kind: "task", id: "tabc", title: "Add docs" }), ".")).toBe(
+    "feat: add docs",
+  );
+});
+
+test("checkSummary marks failed scripts", () => {
+  const log = "### packages/a lint\nok\n### packages/a test\n### FAILED packages/a test\n";
+  expect(checkSummary(log)).toBe("packages/a lint, packages/a test (failed)");
+});
+
+test("shellLine quotes arguments and hides the prompt", () => {
+  const cmd = { bin: "claude", args: ["--resume", "abc", "--", "long prompt"], cwd: "/my repo" };
+  expect(shellLine(cmd, "long prompt")).toBe("cd '/my repo' && claude --resume abc -- <prompt>");
+});

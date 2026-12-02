@@ -1,41 +1,54 @@
 # dev
 
-A zsh function that runs one ticket (GitHub issue or plain text) through a staged pipeline
-using the GitHub Copilot CLI. It works on the git repo of the current directory and uses that
-repo's agents (`.github/agents/*.agent.md`) and skills (`.github/skills/*/SKILL.md`).
+A CLI that runs one ticket (GitHub issue or plain text) through a staged pipeline using an
+agent CLI: **GitHub Copilot CLI** or **Claude Code**. It works on the git repo of the current
+directory and uses that repo's agents (`.github/agents/*.agent.md`) and skills
+(`.github/skills/*/SKILL.md`) with either tool.
 
-dev does not commit, push or stage. You review and commit yourself.
+dev does not commit, push or stage. You review and commit yourself. Every AI stage is a normal
+session of the agent CLI, so you can open it afterwards and continue by hand.
 
 Experimental.
 
 ## Requirements
 
-zsh, git, [GitHub Copilot CLI](https://github.com/github/copilot-cli) (`copilot`), python3.
-Optional: `gh` (read issues), `sqlite3` (`dev learn`). macOS tested.
+Node >= 20, pnpm, git, and at least one of `copilot` or `claude`.
+Optional: `gh` (read issues and PRs). macOS tested.
 
 ## Install
 
 ```sh
 git clone <this repo> ~/.dev-pipeline
-echo 'source ~/.dev-pipeline/dev.zsh' >> ~/.zshrc
+cd ~/.dev-pipeline && pnpm install && pnpm build && npm link
 ```
 
-No setup needed: without config files dev uses built-in defaults and creates
-`~/.config/dev/` on first run. `dev init` writes editable copies of the defaults
-(`practices.md`, `tiers.conf`, `dev.conf`) if you want to change them.
+No setup needed: without config files dev uses built-in defaults. `dev init` writes editable
+copies (`practices.md`, `dev.yaml`) to `~/.config/dev/`.
 
 ## Usage
 
 ```sh
 cd <repo>
-dev doctor                  # tools, repo, agents/skills found
+dev doctor                  # tools, backend, repo, agents/skills found
 dev 123                     # run issue #123 of the origin remote
 dev "fix typo in readme"    # run a plain text task
-dev 123 --dry-run           # show size, stages and prompts; no AI calls, no git changes
+dev 123 --backend claude    # pick the agent CLI for this run
+dev 123 --dry-run           # show size, stages, prompts and agent commands; no AI calls, no git changes
 dev review 42               # review PR #42 into .tmp/pr-42/review.md
 ```
 
-Step-by-step guide: [tutorial.md](tutorial.md).
+Step-by-step guide: [tutorial.md](tutorial.md). Adapter details: [docs/adapters.md](docs/adapters.md).
+
+## Backends
+
+| | Copilot | Claude Code |
+|---|---|---|
+| Select | `--backend copilot` or `backend: copilot` | `--backend claude` or `backend: claude` |
+| Agents | loaded natively (`--agent`) | agent file inlined into the prompt |
+| Skills | path in the prompt | path in the prompt |
+| Cost in `runs.log` | credits | USD |
+
+Without a setting dev uses the first CLI it finds (copilot, then claude).
 
 ## Pipeline
 
@@ -49,31 +62,56 @@ The ticket gets a size; the size selects the stages.
 
 - Size: issue labels and title start (`bug`/`fix` -> xs/s, `feature` -> l, `chore`/`refactor` -> s/m)
   plus body length. Free text: xs up to 300 characters, else s. Override with `--size`.
-- Shell stages (no AI): `start` (branch from the base branch), `check` (`lint` and `test` scripts of
-  changed packages; on failure the AI gets 2 fix attempts), `handoff` (commit message and git
-  commands, not executed), `pr` (writes `pr.md`, never posts).
+- Shell stages (no AI): `start` (asks for a branch name and creates it from the base branch
+  without upstream), `check` (`lint` and `test` scripts of changed packages; on failure the AI gets
+  2 fix attempts), `handoff` (commit message, git commands and session resume commands, not
+  executed), `pr` (writes `pr.md`, never posts).
 - AI stages pick the best-matching agent/skill per stage by name and description.
-  Pin one in `dev.conf`, e.g. `ROLE_plan_agent=planning`.
-- After each AI stage dev waits: continue, rerun, add a note, quit. The plan always needs approval.
+  Pin one in `dev.yaml` (`roles: { plan: { agent: planning } }`).
+- Sizes xs/s/m keep one agent session for the whole run; l starts one per stage.
+- After each AI stage dev prints the session's resume command and waits: continue, rerun,
+  add a note, jump into the session, quit. The plan always needs approval.
 
 ## Options
 
 ```
---size auto|xs|s|m|l   --from/--to/--only <stage>   --auto   --auto-plan
---branch <name>        --note "<text>"              --practices <file>
+--backend copilot|claude   --size auto|xs|s|m|l   --from/--to/--only <stage>
+--auto   --auto-plan   --branch <name>   --note "<text>"   --practices <file>
 --plan <file> --step <id>   --model <m>   --effort <level>   --build
---interactive          --ctx <dir>   --repo <path>   --dry-run
+--interactive   --ctx <dir>   --repo <path>   --dry-run
 ```
 
-Other commands: `status`, `inventory`, `sync`, `cache`, `stats`, `tune`, `recipes`, `learn`,
-`practices`, `init`, `doctor`. Run `dev help`.
+Other commands: `status`, `inventory`, `cache`, `stats`, `practices`, `init`, `doctor`.
+Run `dev help`.
+
+## Config
+
+`~/.config/dev/dev.yaml` and `<repo>/.dev/dev.yaml` (repo wins); only set what you change:
+
+```yaml
+backend: claude
+tiers:
+  xs: { model: { copilot: claude-haiku-4.5, claude: haiku } }
+stageEffort: { plan: high, selfreview: high }
+checkRetries: 2
+roles:
+  plan: { agent: planning, skills: [planning] }
+```
+
+Models: no tier sets a model by default, so dev passes no `--model` and the agent CLI uses its
+own default (Claude Code: `model` in `~/.claude/settings.json`; Copilot: its configured model).
+Set one per tier and backend as above, or per run with `--model`. Default effort: xs/s `low`,
+m/l `medium`, plan and selfreview `high`.
 
 ## Safety
 
-- The AI is denied these git commands: `push commit add rm stash reset rebase merge tag checkout
-  switch restore clean branch cherry-pick revert am worktree update-ref`.
+- The AI is denied these git commands with both backends: `push commit add rm stash reset
+  rebase merge tag checkout switch restore clean branch cherry-pick revert am worktree update-ref`.
+- Headless stages run tools without asking (`--allow-all-tools` / `bypassPermissions`); the deny
+  rules still apply. `--interactive` lets the agent ask you.
 - `gh` is not restricted. Prompts tell the AI to only read from GitHub.
-- Background AI calls (digests, notes) cannot write files.
+- Background AI calls (digests) cannot use the agent's file-edit tools; shell commands are not
+  blocked there either, so this too is a guard, not a sandbox.
 - `start` stops on uncommitted changes instead of continuing on the current branch.
 - The deny list is a guard, not a sandbox.
 
@@ -81,24 +119,30 @@ Other commands: `status`, `inventory`, `sync`, `cache`, `stats`, `tune`, `recipe
 
 | Path | Content |
 | --- | --- |
-| `<repo>/.tmp/issue-<n>/` | prompts, AI output, plan, check log, handoff, PR text (add `.tmp/` to `.gitignore`) |
-| `~/.config/dev/` | `practices.md`, `tiers.conf`, `dev.conf`, optional `prompts/<stage>.md` |
-| `<repo>/.dev/` | per-repo overrides of the same files, plus `recipes/` |
-| `~/.config/dev/cache/<repo>/` | repo digest, package notes, recipes |
-| `~/.config/dev/runs.log` | one row per AI call: stage, model, seconds, credits |
+| `<repo>/.tmp/issue-<n>/` | prompts, AI output, sessions.json, plan, check log, handoff, PR text (add `.tmp/` to `.gitignore`) |
+| `~/.config/dev/` | `practices.md`, `dev.yaml`, optional `prompts/<stage>.md` |
+| `<repo>/.dev/` | per-repo overrides of the same files |
+| `~/.config/dev/cache/<repo>/` | repo digest, ctx digest, package notes |
+| `~/.config/dev/runs.log` | one row per AI call: stage, backend, model, seconds, cost, unit |
 
 Lookup order: `<repo>/.dev/` > `~/.config/dev/` > built-in.
 
-## Caching and learning
+## Development
 
-- m/l runs write a repo digest and a digest of `.tmp/`; later runs read them instead of the sources.
-- After m/l runs, package notes are added to `cache/<repo>/pkg/`.
-- l runs may draft command recipes. Drafts are used only after `dev recipes promote <name>`.
+```sh
+pnpm check      # typecheck, lint, format check, tests
+pnpm build      # compile to dist/
+```
 
-## Costs
+Code map: `src/cli.ts` (commands) -> `src/pipeline.ts` (tier, stage loop) -> `src/stages.ts`
+(start, check, implement, handoff, pr, gate) and `src/ai.ts` (one AI stage) ->
+`src/adapters/` (one file per agent CLI). Supporting: `config.ts`, `prompts.ts`, `roles.ts`,
+`cache.ts`, `git.ts` (all process spawning), `log.ts`, `run.ts` (run state).
 
-`dev stats` sums credits per size and stage. `dev tune` prints suggestions for `tiers.conf`
-from `runs.log`; it changes nothing.
+## Not ported yet
+
+Recipes, `dev learn`, `dev tune`, `dev sync` and package-notes write-back from the old zsh version
+come later.
 
 ## Limits
 
