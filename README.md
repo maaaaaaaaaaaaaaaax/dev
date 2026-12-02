@@ -18,9 +18,12 @@ Optional: `gh` (read issues and PRs). macOS tested.
 ## Install
 
 ```sh
-git clone <this repo> ~/.dev-pipeline
-cd ~/.dev-pipeline && pnpm install && pnpm build && npm link
+git clone <this repo> ~/.dev
+cd ~/.dev && pnpm install && pnpm build && npm link
 ```
+
+`~/.dev` is the installed copy that the global `dev` command runs. Update it with
+`cd ~/.dev && git pull && pnpm install && pnpm build`.
 
 No setup needed: without config files dev uses built-in defaults. `dev init` writes editable
 copies (`practices.md`, `dev.yaml`) to `~/.config/dev/`.
@@ -134,6 +137,17 @@ Lookup order: `<repo>/.dev/` > `~/.config/dev/` > built-in.
 pnpm check      # typecheck, lint, format check, tests
 pnpm build      # compile to dist/
 ```
+
+Work in a second clone (e.g. `~/Documents/dev`), not in `~/.dev`, so the running tool never
+executes code that is being edited. dev can work on its own issues this way:
+
+```sh
+cd ~/Documents/dev
+dev 4                                # installed dev from ~/.dev works on this clone
+pnpm build && node dist/cli.js doctor   # try this clone's build without installing it
+```
+
+After a change is merged, update `~/.dev` as described under Install.
 
 Code map: `src/cli.ts` (commands) -> `src/pipeline.ts` (tier, stage loop) -> `src/stages.ts`
 (start, check, implement, handoff, pr, gate) and `src/ai.ts` (one AI stage) ->
