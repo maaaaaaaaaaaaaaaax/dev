@@ -50,6 +50,10 @@ You run the git commands yourself.
 Free text also works: `dev "fix typo in readme"` (xs up to 300 characters, else s).
 Force a size: `--size xs|s|m|l`. Other model: `--model <m>`.
 
+Stacked branches: run dev while on a feature branch and the new branch starts from that
+branch instead of main. Diffs, checks, the self review and the handoff (`gh pr create --base
+<parent>`) then compare against the parent. On main it starts from the fresh `origin/main`.
+
 If you have uncommitted changes, `start` stops. Commit or stash first, or stay on your
 current branch with `--branch <current branch>`.
 

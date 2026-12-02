@@ -102,7 +102,7 @@ function gitCommand(repo: string, args: string[]): Command {
 export type Project = {
   repo: string;
   baseBranch: string;
-  /** origin/<base> when an origin remote exists, else the local base branch */
+  /** what this run's branch is compared to: defaultRef(), or the parent of a stacked branch */
   baseRef: string;
   /** owner/name of the origin remote, empty without origin */
   slug: string;
@@ -118,7 +118,7 @@ export function openProject(dir: string): Project {
   return {
     repo,
     baseBranch,
-    baseRef: hasOrigin ? `origin/${baseBranch}` : baseBranch,
+    baseRef: defaultRef({ baseBranch, hasOrigin }),
     slug: remoteSlug(git(repo, "remote", "get-url", "origin")),
     hasOrigin,
   };
@@ -141,6 +141,19 @@ function defaultBranch(repo: string): string {
 export function remoteSlug(url: string): string {
   const match = url.trim().match(/[:/]([^/:]+\/[^/]+?)(\.git)?$/);
   return match?.[1] ?? "";
+}
+
+/** The fresh base: origin/<base> when an origin remote exists, else the local base branch. */
+export function defaultRef(p: Pick<Project, "baseBranch" | "hasOrigin">): string {
+  return p.hasOrigin ? `origin/${p.baseBranch}` : p.baseBranch;
+}
+
+/**
+ * Where a new branch starts: on a feature branch it stacks on that branch, on the default
+ * branch (or a detached HEAD) it starts from the fresh base ref.
+ */
+export function startRef(p: Project, currentBranch: string): string {
+  return currentBranch && currentBranch !== p.baseBranch ? currentBranch : defaultRef(p);
 }
 
 /** Where "what this branch changed" starts: merge-base with the base ref, else the ref itself. */

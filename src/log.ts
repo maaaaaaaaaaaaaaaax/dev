@@ -1,5 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 
 /** An expected failure: printed without a stack trace, exits with `exitCode`. */
 export class DevError extends Error {
@@ -17,6 +18,21 @@ export function say(message: string): void {
 
 export function warn(message: string): void {
   console.error(`[dev] WARN: ${message}`);
+}
+
+/** Asks a question on the terminal; undefined when input ends. */
+export function ask(question: string): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    let answered = false;
+    rl.question(question, (answer) => {
+      answered = true;
+      rl.close();
+      resolve(answer);
+    });
+    rl.on("SIGINT", () => rl.close());
+    rl.on("close", () => answered || resolve(undefined));
+  });
 }
 
 // ---------- runs.log ----------

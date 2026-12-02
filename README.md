@@ -62,8 +62,9 @@ The ticket gets a size; the size selects the stages.
 
 - Size: issue labels and title start (`bug`/`fix` -> xs/s, `feature` -> l, `chore`/`refactor` -> s/m)
   plus body length. Free text: xs up to 300 characters, else s. Override with `--size`.
-- Shell stages (no AI): `start` (asks for a branch name and creates it from the base branch
-  without upstream), `check` (`lint` and `test` scripts of changed packages; on failure the AI gets
+- Shell stages (no AI): `start` (asks for a branch name and creates it without upstream: from
+  the fresh base branch when you are on it, else stacked on your current branch, which then is
+  the base for diffs, checks and the PR), `check` (`lint` and `test` scripts of changed packages; on failure the AI gets
   2 fix attempts), `handoff` (commit message, git commands and session resume commands, not
   executed), `pr` (writes `pr.md`, never posts).
 - AI stages pick the best-matching agent/skill per stage by name and description.

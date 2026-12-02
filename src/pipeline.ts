@@ -16,7 +16,7 @@ import {
 } from "./config.js";
 import { fetchIssue, openProject, type Project } from "./git.js";
 import { DevError, say, warn } from "./log.js";
-import { kindWords, logCall, type Issue, type Run, type RunOptions } from "./run.js";
+import { kindWords, loadBase, logCall, type Issue, type Run, type RunOptions } from "./run.js";
 import { checkStage, gate, handoffStage, implementStage, prStage, startStage } from "./stages.js";
 
 // ---------- tier and stages ----------
@@ -204,6 +204,7 @@ export async function runPipeline(target: string, opts: RunOptions, cwd: string)
   const auto = classify(issue, s.config.size, Boolean(opts.plan));
   const run = newRun(s, opts, issue, join(s.project.repo, ".tmp", `issue-${issue.id}`), auto.tier);
   run.autoTier = auto.tier;
+  loadBase(run);
   if (opts.size === "auto") {
     say(`tier=${auto.tier} (${auto.reason}, labels: ${issue.labels.join(",") || "none"})`);
   } else {

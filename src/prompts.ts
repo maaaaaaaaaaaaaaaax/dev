@@ -42,7 +42,7 @@ Also write {{dir}}/summary.md: 2-4 plain-language lines on what changed and why 
 Finish with: files changed, checks run, open items.`,
   selfreview: `{{common}}
 
-Stage selfreview: review the current diff against the project's base branch (git diff, read-only). Check correctness, scope creep, tests, repo conventions, and leftover comments or debug code. Write findings (priority ordered, with file:line) to {{dir}}/review.md, then fix every high/medium finding and list what you fixed.`,
+Stage selfreview: review the current diff against the base {{base}} (git diff {{base}}..., read-only). Check correctness, scope creep, tests, repo conventions, and leftover comments or debug code. Write findings (priority ordered, with file:line) to {{dir}}/review.md, then fix every high/medium finding and list what you fixed.`,
   docs: `{{common}}
 
 Stage docs: update repo documentation that the change affects (README, architecture, how-to, changelog entry per the changelog skill if one exists, ADR only if a real decision was made). If none needed, write one line to {{dir}}/docs.md saying why.`,

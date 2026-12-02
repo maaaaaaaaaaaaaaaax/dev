@@ -1,37 +1,23 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
 import { aiStage, quote, resumeCommand, shellLine } from "./ai.js";
 import { prepareCache } from "./cache.js";
 import {
   capture,
   changeBase,
+  defaultRef,
   git,
   gitOk,
   packageRunner,
   runInteractive,
   runToFile,
+  startRef,
   touchedPackages,
 } from "./git.js";
-import { DevError, say, warn } from "./log.js";
-import { kindWords, type Run } from "./run.js";
+import { ask, DevError, say, warn } from "./log.js";
+import { kindWords, saveBase, type Run } from "./run.js";
 
 // The stages that are not a single AI call. All return an exit code: 0 ok, 2 quit, else failed.
-
-/** Asks a question on the terminal; undefined when input ends. */
-export function ask(question: string): Promise<string | undefined> {
-  return new Promise((resolve) => {
-    const rl = createInterface({ input: process.stdin, output: process.stdout });
-    let answered = false;
-    rl.question(question, (answer) => {
-      answered = true;
-      rl.close();
-      resolve(answer);
-    });
-    rl.on("SIGINT", () => rl.close());
-    rl.on("close", () => answered || resolve(undefined));
-  });
-}
 
 export type GateResult = "continue" | "rerun" | "quit";
 
@@ -69,7 +55,7 @@ function openCommand(): string {
 // ---------- start ----------
 
 export async function startStage(run: Run): Promise<number> {
-  const { repo, baseRef } = run.project;
+  const { repo } = run.project;
   const branch = await branchName(run);
   if (
     !run.opts.dry &&
@@ -79,6 +65,7 @@ export async function startStage(run: Run): Promise<number> {
     warn("fetch failed");
   }
   const current = git(repo, "branch", "--show-current");
+  const from = startRef(run.project, current);
   if (current === branch) {
     say(`already on ${branch}`);
   } else if (git(repo, "status", "--porcelain", "--untracked-files=no")) {
@@ -90,15 +77,19 @@ export async function startStage(run: Run): Promise<number> {
     else if (!gitOk(repo, "switch", "-q", "--", branch))
       throw new DevError(`git switch ${branch} failed`);
   } else if (run.opts.dry) {
-    say(`dry-run: git switch --no-track -c ${branch} ${baseRef}`);
+    say(`dry-run: git switch --no-track -c ${branch} ${from}`);
   } else {
     // --no-track: otherwise origin/<base> becomes the upstream and a plain push lands on the base
-    if (!gitOk(repo, "switch", "-q", "--no-track", "-c", branch, baseRef)) {
-      throw new DevError(`could not create ${branch} from ${baseRef}`);
+    if (!gitOk(repo, "switch", "-q", "--no-track", "-c", branch, from)) {
+      throw new DevError(`could not create ${branch} from ${from}`);
     }
     say(
-      `created branch ${branch} from ${baseRef} (no upstream; first push: git push -u origin ${branch})`,
+      `created branch ${branch} from ${from} (no upstream; first push: git push -u origin ${branch})`,
     );
+    if (from !== defaultRef(run.project)) {
+      say(`stacked on ${from}: diffs, checks and the PR base use ${from}`);
+      saveBase(run, from);
+    }
   }
   writeContext(run);
   prepareCache(run);
@@ -275,6 +266,9 @@ export function handoffStage(run: Run): number {
     "Review, then run yourself:",
     `  cd ${quote(repo)} && git add -p && git commit -m '${msg.replaceAll("'", "'\\''")}'`,
     `  git push -u origin ${quote(branch)}`,
+    ...(baseRef === defaultRef(run.project)
+      ? []
+      : [`  gh pr create --base ${quote(baseRef)}   # stacked: push ${baseRef} first`]),
     "",
     ...sessionLines(run),
     `Diff stat vs ${baseRef} (merge-base):`,

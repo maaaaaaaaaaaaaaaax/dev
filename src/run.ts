@@ -1,7 +1,9 @@
 import type { AgentAdapter, Usage } from "./adapters/adapter.js";
 import type { Config, Stage, Tier } from "./config.js";
-import type { Project } from "./git.js";
-import { appendRunLog } from "./log.js";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { gitOk, type Project } from "./git.js";
+import { appendRunLog, warn } from "./log.js";
 
 // The state of one `dev` run, passed explicitly to every stage.
 
@@ -98,4 +100,19 @@ export function logCall(run: Run, stage: string, secs: number, rc: number, usage
     backend: run.adapter.name,
     unit: usage?.unit ?? "",
   });
+}
+
+/** The parent of a stacked branch, kept in the run dir so later runs (--from ...) diff against it. */
+export function saveBase(run: Run, ref: string): void {
+  run.project.baseRef = ref;
+  writeFileSync(join(run.dir, "base"), ref + "\n");
+}
+
+/** Uses the saved parent branch of an earlier start, if it still exists. */
+export function loadBase(run: Run): void {
+  const file = join(run.dir, "base");
+  if (!existsSync(file)) return;
+  const ref = readFileSync(file, "utf8").trim();
+  if (gitOk(run.project.repo, "rev-parse", "--verify", "-q", ref)) run.project.baseRef = ref;
+  else warn(`saved base ${ref} no longer exists; using ${run.project.baseRef}`);
 }

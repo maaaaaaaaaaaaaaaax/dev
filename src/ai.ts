@@ -23,6 +23,7 @@ export async function aiStage(
   const roles = resolve(stage, scanAssets(run.project.repo), run.config.roles);
   Object.assign(run.vars, extraVars, {
     stage,
+    base: run.project.baseRef,
     roles: rolesText(roles),
     practices: practices(run.project.repo, stage, run.opts.practicesFile),
     cache: cacheList(run),
