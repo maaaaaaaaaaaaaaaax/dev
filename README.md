@@ -75,6 +75,8 @@ The ticket gets a size; the size selects the stages.
 - Sizes xs/s/m keep one agent session for the whole run; l starts one per stage.
 - After each AI stage dev prints the session's resume command and waits: continue, rerun,
   add a note, jump into the session, quit. The plan always needs approval.
+- Without a terminal, gates stop the run and print the flag to bypass them: `--auto` for
+  other gates, `--auto-plan` for plan approval.
 
 ## Options
 
