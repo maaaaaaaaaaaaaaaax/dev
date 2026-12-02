@@ -1063,9 +1063,9 @@ _dv_st_start() {
   elif git -C $DV_REPO show-ref --verify -q refs/heads/$DV_BRANCH; then
     (( DV_DRY )) && _dv_say "dry-run: git switch $DV_BRANCH" || git -C $DV_REPO switch -q -- $DV_BRANCH
   else
-    (( DV_DRY )) && _dv_say "dry-run: git switch -c $DV_BRANCH $DEV_BASE_REF" ||
-      git -C $DV_REPO switch -q -c $DV_BRANCH $DEV_BASE_REF || return 1
-    (( DV_DRY )) || _dv_say "created branch $DV_BRANCH from $DEV_BASE_REF"
+    (( DV_DRY )) && _dv_say "dry-run: git switch --no-track -c $DV_BRANCH $DEV_BASE_REF" ||
+      git -C $DV_REPO switch -q --no-track -c $DV_BRANCH $DEV_BASE_REF || return 1
+    (( DV_DRY )) || _dv_say "created branch $DV_BRANCH from $DEV_BASE_REF (no upstream; first push: git push -u origin $DV_BRANCH)"
   fi
   {
     print "# Task: ${DV_TITLE:-$DV_ISSUE}"
