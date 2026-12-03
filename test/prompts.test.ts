@@ -29,3 +29,9 @@ test("a repo override replaces the built-in template", () => {
   writeFileSync(join(repo, ".dev", "prompts", "docs.md"), "custom {{stage}}\n");
   expect(renderPrompt("docs", { stage: "docs" }, repo)).toBe("custom docs");
 });
+
+test("selfreview is told to judge the diff against the issue and the plan", () => {
+  vi.stubEnv("DEV_HOME", join(tmpdir(), "dev-no-home"));
+  const prompt = renderPrompt("selfreview", { dir: "/r/.tmp/d", base: "origin/main" }, undefined);
+  expect(prompt).toContain("against the issue in /r/.tmp/d/context.md and the plan");
+});

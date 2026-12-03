@@ -73,6 +73,8 @@ The ticket gets a size; the size selects the stages.
 - AI stages pick the best-matching agent/skill per stage by name and description.
   Pin one in `dev.yaml` (`roles: { plan: { agent: planning } }`).
 - Sizes xs/s/m keep one agent session for the whole run; l starts one per stage.
+  `selfreview` always starts its own session on every size, so the review does not see the
+  chat that wrote the change; it works from the diff, the issue and the plan.
 - After each AI stage dev prints the session's resume command and waits: continue, rerun,
   add a note, jump into the session, quit. The plan always needs approval.
 - Without a terminal, gates stop the run and print the flag to bypass them: `--auto` for
