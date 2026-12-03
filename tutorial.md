@@ -77,6 +77,9 @@ dev 102 --size m
 
 Extra steps: plan (you approve it), implement, self review, docs. The plan always asks you.
 The self review runs in a fresh session and has its own line in `handoff.md`.
+The plan starts with a short `## Done when` list. The self review ticks each line with evidence
+(or writes `not done:` with a reason) in `review.md`; it fails while a line is unmarked, and the
+list ends up in `pr.md`.
 Skip plan approval with `--auto-plan` and stage gates with `--auto`; the branch name is still asked.
 Pass `--branch <name>` to skip that prompt (required when running without a terminal).
 Gate keys: `c` continue, `r` rerun, `n` note and rerun, `j` jump into the session,
@@ -132,6 +135,8 @@ Pin a step to a specific agent or skill in `dev.yaml`
 
 Write `~/.config/dev/prompts/<step>.md` (or `<repo>/.dev/prompts/<step>.md`) to replace a built-in
 prompt. It stays frozen until you delete it; `dev doctor` lists such overrides.
+An override of `plan`, `selfreview` or `pr` needs the `## Done when` rules of the built-in prompt;
+without a list in the plan nothing is checked.
 Cache tools: `dev cache status|refresh|show|clear`.
 
 ## Safety recap

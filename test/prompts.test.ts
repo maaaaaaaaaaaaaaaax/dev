@@ -36,6 +36,21 @@ test("selfreview is told to judge the diff against the issue and the plan", () =
   expect(prompt).toContain("against the issue in /r/.tmp/d/context.md and the plan");
 });
 
+test("the prompts carry the done-when list from the plan to the review and the PR", () => {
+  vi.stubEnv("DEV_HOME", join(tmpdir(), "dev-no-home"));
+  const vars = { dir: "/r/.tmp/d", base: "origin/main" };
+  const plan = renderPrompt("plan", vars, undefined);
+  expect(plan).toContain('"## Done when"');
+  expect(plan).toContain('"- D1: <something you can check>"');
+  const review = renderPrompt("selfreview", vars, undefined);
+  expect(review).toContain('"## Done when" section to /r/.tmp/d/review.md');
+  expect(review).toContain('"- [x] D1: <the line> - <evidence: test name or file:line>"');
+  expect(review).toContain('"- [ ] D1: <the line> - not done: <reason>"');
+  expect(renderPrompt("pr", vars, undefined)).toContain(
+    'If /r/.tmp/d/review.md has a "## Done when" list, copy it unchanged',
+  );
+});
+
 const VARS = {
   what: "issue 1 - x",
   repo: "/r",

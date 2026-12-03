@@ -1,7 +1,10 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { sessionFor, shellLine } from "../src/ai.js";
 import { DEFAULT_CONFIG } from "../src/config.js";
-import { classify, selectStages } from "../src/pipeline.js";
+import { classify, doneWhen, doneWhenCheck, selectStages, unmarked } from "../src/pipeline.js";
 import type { Issue, Run } from "../src/run.js";
 import { checkSummary, commitMessage, gate, openSteps } from "../src/stages.js";
 
@@ -47,6 +50,81 @@ describe("selectStages", () => {
 test("openSteps reads unchecked plan steps", () => {
   const plan = "## Steps\n- [ ] S1: parse\n- [x] S2: done\n- [ ] S3 tests\n";
   expect(openSteps(plan)).toEqual(["S1", "S3"]);
+});
+
+const donePlan = [
+  "## Done when",
+  "- D1: parser exists",
+  "- D2: an unmarked line fails",
+  "- D3: xs/s unchanged",
+  "",
+  "Problem text.",
+  "## Steps",
+  "- [ ] S1: parse",
+  "## Risks",
+  "- D9: not a done-when line",
+  "",
+].join("\n");
+const doneReview = (...lines: string[]) => ["# Review", "## Done when", ...lines, ""].join("\n");
+const ticked = doneReview(
+  "- [x] D1: parser exists - test 'doneWhen reads the list'",
+  "- [ ] D2: an unmarked line fails - not done: check is missing",
+  "- [x] D3: xs/s unchanged - src/pipeline.ts:90",
+);
+
+test("doneWhen reads the ids of the list and nothing outside it", () => {
+  expect(doneWhen(donePlan)).toEqual(["D1", "D2", "D3"]);
+  expect(doneWhen("## Steps\n- [ ] S1: parse\n")).toEqual([]);
+  expect(doneWhen("## Done When:\r\n- D1: a\r\n- D2: b\r\n## Steps\r\n")).toEqual(["D1", "D2"]);
+  expect(openSteps(donePlan)).toEqual(["S1"]);
+});
+
+test("unmarked names every line without a tick or an open 'not done'", () => {
+  expect(unmarked(donePlan, ticked)).toEqual([]);
+  expect(unmarked(donePlan, ticked.replaceAll("[x]", "[X]"))).toEqual([]);
+  expect(unmarked(donePlan, doneReview("- [x] D1: parser exists - a test"))).toEqual(["D2", "D3"]);
+  expect(
+    unmarked(
+      donePlan,
+      doneReview(
+        "- D1: parser exists",
+        "- [ ] D2: an unmarked line fails",
+        "- [ ] D3: xs/s unchanged - not done:",
+      ),
+    ),
+  ).toEqual(["D1", "D2", "D3"]);
+});
+
+describe("doneWhenCheck", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const run = (tier: Run["tier"], planText: string, reviewText?: string) => {
+    const dir = mkdtempSync(join(tmpdir(), "dev-done-"));
+    writeFileSync(join(dir, "plan.md"), planText);
+    if (reviewText !== undefined) writeFileSync(join(dir, "review.md"), reviewText);
+    return { tier, dir, opts: {} } as Run;
+  };
+
+  test("fails the stage when a line is unmarked and names it", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(doneWhenCheck(run("m", donePlan, doneReview("- [x] D1: parser exists - a test")))).toBe(
+      1,
+    );
+    expect([...log.mock.calls, ...error.mock.calls].flat().join(" ")).toContain("D2, D3");
+    expect(doneWhenCheck(run("l", donePlan))).toBe(1);
+  });
+
+  test("passes when every line is ticked or openly not done", () => {
+    expect(doneWhenCheck(run("m", donePlan, ticked))).toBe(0);
+  });
+
+  test("does not check xs/s or a plan without the list", () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(doneWhenCheck(run("s", donePlan))).toBe(0);
+    expect(doneWhenCheck(run("xs", donePlan))).toBe(0);
+    expect(doneWhenCheck(run("m", "## Steps\n- [ ] S1: parse\n"))).toBe(0);
+  });
 });
 
 describe("gate without a TTY", () => {
