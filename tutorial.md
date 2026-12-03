@@ -76,6 +76,7 @@ dev 102 --size m
 ```
 
 Extra steps: plan (you approve it), implement, self review, docs. The plan always asks you.
+The self review runs in a fresh session and has its own line in `handoff.md`.
 Skip plan approval with `--auto-plan` and stage gates with `--auto`; the branch name is still asked.
 Pass `--branch <name>` to skip that prompt (required when running without a terminal).
 Gate keys: `c` continue, `r` rerun, `n` note and rerun, `j` jump into the session,

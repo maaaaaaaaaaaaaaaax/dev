@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { shellLine } from "../src/ai.js";
+import { sessionFor, shellLine } from "../src/ai.js";
 import { DEFAULT_CONFIG } from "../src/config.js";
 import { classify, selectStages } from "../src/pipeline.js";
 import type { Issue, Run } from "../src/run.js";
@@ -110,4 +110,44 @@ test("checkSummary marks failed scripts", () => {
 test("shellLine quotes arguments and hides the prompt", () => {
   const cmd = { bin: "claude", args: ["--resume", "abc", "--", "long prompt"], cwd: "/my repo" };
   expect(shellLine(cmd, "long prompt")).toBe("cd '/my repo' && claude --resume abc -- <prompt>");
+});
+
+describe("sessionFor", () => {
+  const shared = { stage: "plan", id: "dev-7-1" };
+  const review = { stage: "selfreview", id: "dev-7-1-selfreview" };
+  const run = (tier: Run["tier"], sessions: Run["sessions"]) =>
+    ({ tier, id: "dev-7-1", sessions, adapter: { newSessionId: (base: string) => base } }) as Run;
+
+  test.each(["xs", "s", "m"] as const)("%s: selfreview starts a new session", (tier) => {
+    expect(sessionFor(run(tier, [shared]), "implement", "implement")).toEqual({
+      id: "dev-7-1",
+      isNew: false,
+    });
+    expect(sessionFor(run(tier, [shared]), "selfreview", "selfreview")).toEqual({
+      id: "dev-7-1-selfreview",
+      isNew: true,
+    });
+  });
+
+  test("a selfreview rerun starts another session", () => {
+    expect(sessionFor(run("m", [shared, review]), "selfreview", "selfreview-2")).toEqual({
+      id: "dev-7-1-selfreview-2",
+      isNew: true,
+    });
+  });
+
+  test("later stages go back to the shared session, never into the review session", () => {
+    expect(sessionFor(run("m", [shared, review]), "docs", "docs")).toEqual({
+      id: "dev-7-1",
+      isNew: false,
+    });
+    expect(sessionFor(run("m", [review]), "docs", "docs")).toEqual({ id: "dev-7-1", isNew: true });
+  });
+
+  test("l: every stage starts a new session", () => {
+    expect(sessionFor(run("l", [shared]), "docs", "docs")).toEqual({
+      id: "dev-7-1-docs",
+      isNew: true,
+    });
+  });
 });

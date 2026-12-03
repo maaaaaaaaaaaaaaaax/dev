@@ -33,7 +33,7 @@ export async function aiStage(
   const promptFile = join(run.dir, `${suffix}.prompt.md`);
   writeFileSync(promptFile, prompt + "\n");
 
-  const session = sessionFor(run, suffix);
+  const session = sessionFor(run, stage, suffix);
   const agentPath = roles.agent?.path;
   const cmd = run.adapter.stageCommand({
     prompt,
@@ -91,12 +91,15 @@ function stageEffort(run: Run, stage: string): string | undefined {
   return (run.opts.effort ? run.opts.effort : forStage || run.effort) || undefined;
 }
 
-/** Tier l starts a fresh session per stage; smaller tiers keep one session for the whole run. */
-function sessionFor(run: Run, suffix: string): Session {
-  const shared = run.tier !== "l";
-  const existing = shared ? run.sessions[0] : undefined;
-  if (existing) return { id: existing.id, isNew: false };
-  return { id: run.adapter.newSessionId(shared ? run.id : `${run.id}-${suffix}`), isNew: true };
+/**
+ * Tier l starts a fresh session per stage; smaller tiers keep one session for the whole run.
+ * selfreview always gets its own session, so it reviews without the author's chat in context.
+ */
+export function sessionFor(run: Run, stage: string, suffix: string): Session {
+  const fresh = run.tier === "l" || stage === "selfreview";
+  const shared = fresh ? undefined : run.sessions.find((s) => !s.stage.startsWith("selfreview"));
+  if (shared) return { id: shared.id, isNew: false };
+  return { id: run.adapter.newSessionId(fresh ? `${run.id}-${suffix}` : run.id), isNew: true };
 }
 
 function recordSession(run: Run, stage: string, id: string): void {
