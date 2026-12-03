@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { aiStage } from "./ai.js";
 import type { AgentAdapter } from "./adapters/adapter.js";
@@ -81,11 +81,46 @@ async function runStage(run: Run, stage: Stage): Promise<number> {
       }
       return rc;
     }
-    default:
+    default: {
       run.vars.plan_src = "";
       run.vars.step_rule = "";
-      return aiStage(run, stage);
+      const rc = await aiStage(run, stage);
+      return stage === "selfreview" && rc === 0 && !run.opts.dry ? doneWhenCheck(run) : rc;
+    }
   }
+}
+
+/** Ids of the plan's "## Done when" list: lines like "- D1: text". */
+export function doneWhen(plan: string): string[] {
+  const section = /^## Done when:?[ \t]*\r?\n([\s\S]*?)(?=^## |(?![\s\S]))/im.exec(plan)?.[1] ?? "";
+  return [...section.matchAll(/^- (D\d+): \S/gm)].map((m) => m[1] ?? "");
+}
+
+/**
+ * Done-when ids the review leaves unmarked. Marked is "- [x] D1: evidence"
+ * or "- [ ] D1: ... not done: reason".
+ */
+export function unmarked(plan: string, review: string): string[] {
+  const marked = (id: string) =>
+    new RegExp(`^- (\\[[xX]\\] ${id}: \\S|\\[ \\] ${id}: .*not done: \\S)`, "m").test(review);
+  return doneWhen(plan).filter((id) => !marked(id));
+}
+
+/** After selfreview on m/l: 1 when review.md leaves a "Done when" line of the plan unmarked. */
+export function doneWhenCheck(run: Run): number {
+  if (!["m", "l"].includes(run.tier)) return 0;
+  const read = (file: string) => (existsSync(file) ? readFileSync(file, "utf8") : "");
+  const plan = read(run.opts.plan ?? join(run.dir, "plan.md"));
+  if (doneWhen(plan).length === 0) {
+    say('selfreview: the plan has no "Done when" lines; nothing to tick');
+    return 0;
+  }
+  const open = unmarked(plan, read(join(run.dir, "review.md")));
+  if (open.length === 0) return 0;
+  warn(
+    `${join(run.dir, "review.md")} leaves "Done when" unmarked: ${open.join(", ")}; each line needs "- [x] <id>: <evidence>" or "- [ ] <id>: ... not done: <reason>"`,
+  );
+  return 1;
 }
 
 const GATED: Stage[] = ["refine", "plan", "work", "selfreview", "docs", "release", "implement"];

@@ -75,6 +75,11 @@ The ticket gets a size; the size selects the stages.
 - Sizes xs/s/m keep one agent session for the whole run; l starts one per stage.
   `selfreview` always starts its own session on every size, so the review does not see the
   chat that wrote the change; it works from the diff, the issue and the plan.
+- Sizes m/l: the plan starts with a `## Done when` list of 2-5 lines
+  `- D1: <something you can check>`, which you approve with the plan. `selfreview` marks every
+  line in `review.md`: `- [x] D1: ... - <evidence>` or `- [ ] D1: ... - not done: <reason>`.
+  The stage fails while a line is unmarked; an open "not done" with a reason passes. The pr
+  stage copies the list into `pr.md`. A plan without the list is not checked. xs/s have no list.
 - After each AI stage dev prints the session's resume command and waits: continue, rerun,
   add a note, jump into the session, quit. The plan always needs approval.
 - Without a terminal, gates stop the run and print the flag to bypass them: `--auto` for
@@ -133,7 +138,7 @@ m/l `medium`, plan and selfreview `high`.
 
 | Path | Content |
 | --- | --- |
-| `<repo>/.tmp/issue-<n>/` | prompts, AI output, sessions.json, plan, check log, handoff, PR text (add `.tmp/` to `.gitignore`) |
+| `<repo>/.tmp/issue-<n>/` | prompts, AI output, sessions.json, plan, review, check log, handoff, PR text (add `.tmp/` to `.gitignore`) |
 | `~/.config/dev/` | `practices.md`, `dev.yaml`, optional `prompts/<stage>.md` |
 | `<repo>/.dev/` | per-repo overrides of the same files |
 | `prompts/<stage>.md` (in the dev package) | built-in prompt of each stage; `common.md` is the shared head. Lookup order: `<repo>/.dev/` > `~/.config/dev/` > package |
