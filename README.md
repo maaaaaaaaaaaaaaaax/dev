@@ -136,6 +136,8 @@ m/l `medium`, plan and selfreview `high`.
 | `<repo>/.tmp/issue-<n>/` | prompts, AI output, sessions.json, plan, check log, handoff, PR text (add `.tmp/` to `.gitignore`) |
 | `~/.config/dev/` | `practices.md`, `dev.yaml`, optional `prompts/<stage>.md` |
 | `<repo>/.dev/` | per-repo overrides of the same files |
+| `prompts/<stage>.md` (in the dev package) | built-in prompt of each stage; `common.md` is the shared head. Lookup order: `<repo>/.dev/` > `~/.config/dev/` > package |
+| `<repo>/.github/skills/<id>/SKILL.md` | repo skills; the best matches per stage are added to the stage prompt, they do not replace it |
 | `~/.config/dev/cache/<repo>/` | repo digest, ctx digest, package notes |
 | `~/.config/dev/runs.log` | one row per AI call: stage, backend, model, seconds, cost, unit |
 
@@ -157,11 +159,14 @@ dev 4                                # installed dev from ~/.dev works on this c
 pnpm build && node dist/cli.js doctor   # try this clone's build without installing it
 ```
 
+The `.github/skills/` folder in this repo is for working on dev itself. It is not shipped
+behaviour: in other repos dev uses that repo's own skills.
+
 After a change is merged, update `~/.dev` as described under Install.
 
 Code map: `src/cli.ts` (commands) -> `src/pipeline.ts` (tier, stage loop) -> `src/stages.ts`
 (start, check, implement, handoff, pr, gate) and `src/ai.ts` (one AI stage) ->
-`src/adapters/` (one file per agent CLI). Supporting: `config.ts`, `prompts.ts`, `roles.ts`,
+`src/adapters/` (one file per agent CLI). Supporting: `config.ts`, `prompts.ts` (loads `prompts/*.md`), `roles.ts`,
 `cache.ts`, `git.ts` (all process spawning), `log.ts`, `run.ts` (run state).
 
 ## Not ported yet
