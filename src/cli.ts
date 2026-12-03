@@ -8,7 +8,7 @@ import { devHome, initHome, loadConfig, lookup, practices, type Stage } from "./
 import { capture, commandExists, openProject } from "./git.js";
 import { DevError, formatStats, readRunLog, say } from "./log.js";
 import { cacheRun, runPipeline, runReview } from "./pipeline.js";
-import { TEMPLATES } from "./prompts.js";
+import { templateNames } from "./prompts.js";
 import { inventory, scanAssets } from "./roles.js";
 import type { RunOptions } from "./run.js";
 
@@ -173,7 +173,7 @@ function doctor(opts: RunOptions, cwd: string): number {
       : `info no config files in ${home}; using built-in defaults (optional: dev init)`,
   );
   console.log(inventory(scanAssets(project.repo), config.roles).join("\n"));
-  for (const name of Object.keys(TEMPLATES)) {
+  for (const name of templateNames()) {
     const override = lookup(`prompts/${name}.md`, project.repo);
     if (override)
       say(`NOTE ${override} overrides the built-in prompt (may be stale; delete it to reset)`);
